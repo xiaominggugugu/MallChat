@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollectionUtil;
 import com.abin.mallchat.common.chat.domain.entity.Contact;
 import com.abin.mallchat.common.chat.domain.entity.Message;
 import com.abin.mallchat.common.chat.domain.enums.MessageStatusEnum;
+import com.abin.mallchat.common.chat.domain.enums.MessageTypeEnum;
 import com.abin.mallchat.common.chat.mapper.MessageMapper;
 import com.abin.mallchat.common.common.domain.vo.request.CursorPageBaseReq;
 import com.abin.mallchat.common.common.domain.vo.response.CursorPageBaseResp;
@@ -36,6 +37,23 @@ public class MessageDao extends ServiceImpl<MessageMapper, Message> {
             wrapper.eq(Message::getStatus, MessageStatusEnum.NORMAL.getStatus());
             wrapper.le(Objects.nonNull(lastMsgId), Message::getId, lastMsgId);
         }, Message::getId);
+    }
+
+    /**
+     * 查询 AI 会话洞察可使用的最近文本消息。
+     *
+     * <p>这里只取正常状态的文本消息，并按 id 倒序拿最近 limit 条。
+     * 调用方需要先通过 RoomAccessService 校验 room 权限。</p>
+     */
+    public List<Message> listRecentVisibleTextMsg(Long roomId, Long maxVisibleMsgId, Integer limit) {
+        return lambdaQuery()
+                .eq(Message::getRoomId, roomId)
+                .eq(Message::getStatus, MessageStatusEnum.NORMAL.getStatus())
+                .eq(Message::getType, MessageTypeEnum.TEXT.getType())
+                .le(Objects.nonNull(maxVisibleMsgId), Message::getId, maxVisibleMsgId)
+                .orderByDesc(Message::getId)
+                .last("limit " + limit)
+                .list();
     }
 
     /**
